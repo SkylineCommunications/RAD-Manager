@@ -1,5 +1,7 @@
 ﻿namespace RADPlaywright
 {
+	using System;
+	using System.Linq;
 	using System.Text.RegularExpressions;
 	using System.Threading.Tasks;
 	using Microsoft.Playwright;
@@ -304,7 +306,7 @@
 
 		public async Task<string> GetServerVersion()
 		{
-			var picture = Page.Locator("div").Filter(new() { HasText = "check" }).Nth(3);
+			var picture = Page.Locator("dwa-user-icon-v2");
 			await picture.WaitForAsync();
 			await picture.ClickAsync();
 			var aboutButton = Page.GetByText("About");
