@@ -35,7 +35,7 @@
 
 		private static async Task CheckGqiErrors(LowCodeAppPage page)
 		{
-			await Expect(page.GetComponentByText("div", "RAD MANAGER", 3)).ToBeVisibleAsync(); // make sure RAD Manager is loaded
+			await Expect(page.Page.GetByRole(AriaRole.Button, new() { Name = "RAD Manager" })).ToBeVisibleAsync(); // make sure RAD Manager is loaded
 
 			var errorListLocator = page.Locator("dma-vr-error-list");
 
