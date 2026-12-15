@@ -1,6 +1,7 @@
 ﻿namespace RADPlaywright.Tools
 {
 	using System;
+	using System.Linq;
 	using System.Threading.Tasks;
 	using Microsoft.Playwright;
 	using Skyline.DataMiner.CICD.Tools.WinEncryptedKeys.Lib;
@@ -31,8 +32,12 @@
 				{
 					try
 					{
-						await DaasLoginAsync(page, credentials);
-						await LocalLoginAsync(page, credentials);
+						var loginFrame = await GetLoginFrameAsync(page);
+						if (loginFrame != null)
+						{
+							await DaasLoginAsync(loginFrame, credentials);
+							await LocalLoginAsync(loginFrame, credentials);
+						}
 
 						await Task.WhenAny(
 							page.Locator("dma-home").WaitForAsync(new() { State = WaitForSelectorState.Visible }),
@@ -57,11 +62,39 @@
 			}
 		}
 
-		public static async Task DaasLoginAsync(IPage page, Credentials credentials)
+		/// <summary>
+		/// Looks up the frame that actually hosts the login UI. The login page can either be rendered
+		/// directly in the main page, or embedded in a child iframe (e.g. "/auth/login?...&amp;strategy=iframe").
+		/// Returns the main frame if no dedicated login iframe is found (e.g. a session is already active).
+		/// </summary>
+		private static async Task<IFrame> GetLoginFrameAsync(IPage page, int timeoutMs = 10000)
 		{
-			if (page is null)
+			var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+			do
 			{
-				throw new ArgumentNullException(nameof(page));
+				var loginFrame = page.Frames.FirstOrDefault(f => f.Url.Contains("/auth/login"));
+				if (loginFrame != null)
+				{
+					return loginFrame;
+				}
+
+				if (await page.Locator("dma-home").Or(page.Locator("dma-app-ui")).First.IsVisibleAsync())
+				{
+					return null;
+				}
+
+				await page.WaitForTimeoutAsync(200);
+			}
+			while (DateTime.UtcNow < deadline);
+
+			return page.MainFrame;
+		}
+
+		public static async Task DaasLoginAsync(IFrame frame, Credentials credentials)
+		{
+			if (frame is null)
+			{
+				throw new ArgumentNullException(nameof(frame));
 			}
 
 			if (credentials is null)
@@ -69,44 +102,49 @@
 				throw new ArgumentNullException(nameof(credentials));
 			}
 
-			var emailSignIn = page.GetByText("Sign in with email");
+			var emailSignIn = frame.GetByText("Sign in with email");
 			var anyLoginState = emailSignIn
-				.Or(page.Locator("dma-login-screen"))
-				.Or(page.Locator("dma-login"))
-				.Or(page.Locator("dma-home"))
-				.Or(page.Locator("dma-app-ui"));
+				.Or(frame.Locator("dma-login-screen"))
+				.Or(frame.Locator("dma-login"));
 
-			await anyLoginState.First.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+			try
+			{
+				await anyLoginState.First.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+			}
+			catch (TimeoutException)
+			{
+				return;
+			}
 
 			if (!await emailSignIn.IsVisibleAsync())
 				return;
 
 			if(credentials.Email != null)
 			{
-				await page.GetByPlaceholder("Email Address").FillAsync(credentials.Email);
+				await frame.GetByPlaceholder("Email Address").FillAsync(credentials.Email);
 			}
 			else
 			{
-			    throw new ArgumentNullException(nameof(credentials.Email), "Email must be provided for DAAS login.");
+				throw new ArgumentNullException(nameof(credentials.Email), "Email must be provided for DAAS login.");
 			}
 
 			if (credentials.Password != null)
 			{
-				await page.GetByPlaceholder("Password").FillAsync(credentials.Password);
+				await frame.GetByPlaceholder("Password").FillAsync(credentials.Password);
 			}
 			else
 			{
 				throw new ArgumentNullException(nameof(credentials.Password), "Password must be provided for DAAS login.");
 			}
 
-			await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
+			await frame.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
 		}
 
-		public static async Task LocalLoginAsync(IPage page, Credentials credentials)
+		public static async Task LocalLoginAsync(IFrame frame, Credentials credentials)
 		{
-			if (page is null)
+			if (frame is null)
 			{
-				throw new ArgumentNullException(nameof(page));
+				throw new ArgumentNullException(nameof(frame));
 			}
 
 			if (credentials is null)
@@ -114,19 +152,23 @@
 				throw new ArgumentNullException(nameof(credentials));
 			}
 
-			var loginScreen = page.Locator("dma-login-screen");
-			var loginLocator = page.Locator("dma-login");
-			var anyLoginState = loginScreen
-				.Or(loginLocator)
-				.Or(page.Locator("dma-home"))
-				.Or(page.Locator("dma-app-ui"));
+			var loginScreen = frame.Locator("dma-login-screen");
+			var loginLocator = frame.Locator("dma-login");
+			var anyLoginState = loginScreen.Or(loginLocator);
 
-			await anyLoginState.First.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+			try
+			{
+				await anyLoginState.First.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+			}
+			catch (TimeoutException)
+			{
+				return;
+			}
 
 			if (!await loginScreen.IsVisibleAsync() && !await loginLocator.IsVisibleAsync())
 				return;
 
-			var userNameTextBox = page.GetByRole(AriaRole.Textbox, new() { Name = "Username" });
+			var userNameTextBox = frame.GetByRole(AriaRole.Textbox, new() { Name = "Username" });
 			await userNameTextBox.WaitForAsync(new() { State = WaitForSelectorState.Visible });
 			if (credentials.Username != null)
 			{
@@ -139,14 +181,14 @@
 
 			if (credentials.Password != null)
 			{
-				await page.GetByRole(AriaRole.Textbox, new() { Name = "Password" }).FillAsync(credentials.Password);
+				await frame.GetByRole(AriaRole.Textbox, new() { Name = "Password" }).FillAsync(credentials.Password);
 			}
 			else
 			{
 				throw new ArgumentNullException(nameof(credentials.Password), "Password must be provided for local login.");
 			}
 
-			var keepMeLoggedIn = page.Locator("dma-switch").Filter(new() { HasTextString = "Keep me logged in" });
+			var keepMeLoggedIn = frame.Locator("dma-switch").Filter(new() { HasTextString = "Keep me logged in" });
 
 			if (await keepMeLoggedIn.IsVisibleAsync())
 			{
@@ -158,7 +200,7 @@
 				}
 			}
 
-			var logonButton = page.GetByRole(AriaRole.Button, new() { Name = "Sign in"});
+			var logonButton = frame.GetByRole(AriaRole.Button, new() { Name = "Sign in"});
 			await logonButton.ClickAsync();
 		}
 
