@@ -69,14 +69,16 @@
 				throw new ArgumentNullException(nameof(credentials));
 			}
 
-			var loginNeeded = await Task.WhenAny(
-				page.GetByText("Sign in with email").WaitForAsync().ContinueWith(_ => true),
-				page.Locator("dma-login-screen").WaitForAsync().ContinueWith(_ => false),
-				page.Locator("dma-login").WaitForAsync().ContinueWith(_ => false),
-				page.Locator("dma-home").WaitForAsync().ContinueWith(_ => false),
-				page.Locator("dma-app-ui").WaitForAsync().ContinueWith(_ => false));
+			var emailSignIn = page.GetByText("Sign in with email");
+			var anyLoginState = emailSignIn
+				.Or(page.Locator("dma-login-screen"))
+				.Or(page.Locator("dma-login"))
+				.Or(page.Locator("dma-home"))
+				.Or(page.Locator("dma-app-ui"));
 
-			if (!loginNeeded.Result)
+			await anyLoginState.First.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+
+			if (!await emailSignIn.IsVisibleAsync())
 				return;
 
 			if(credentials.Email != null)
@@ -112,17 +114,21 @@
 				throw new ArgumentNullException(nameof(credentials));
 			}
 
-			var loginNeeded = await Task.WhenAny(
-				page.Locator("dma-login-screen").WaitForAsync().ContinueWith(_ => true),
-				page.Locator("dma-login").WaitForAsync().ContinueWith(_ => true),
-				page.Locator("dma-home").WaitForAsync().ContinueWith(_ => false),
-				page.Locator("dma-app-ui").WaitForAsync().ContinueWith(_ => false));
+			var loginScreen = page.Locator("dma-login-screen");
+			var loginLocator = page.Locator("dma-login");
+			var anyLoginState = loginScreen
+				.Or(loginLocator)
+				.Or(page.Locator("dma-home"))
+				.Or(page.Locator("dma-app-ui"));
 
-			if (!loginNeeded.Result)
+			await anyLoginState.First.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+
+			if (!await loginScreen.IsVisibleAsync() && !await loginLocator.IsVisibleAsync())
 				return;
 
 			var userNameTextBox = page.GetByRole(AriaRole.Textbox, new() { Name = "Username" });
-			if (await userNameTextBox.IsVisibleAsync() && credentials.Username != null)
+			await userNameTextBox.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+			if (credentials.Username != null)
 			{
 				await userNameTextBox.FillAsync(credentials.Username);
 			}
