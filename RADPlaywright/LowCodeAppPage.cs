@@ -75,9 +75,9 @@
 			return Page.GetByRole(role, new() { Name = text, Exact = exact});
 		}
 
-		public virtual async Task WaitUntilEverythingIsLoadedAsync()
+		public virtual async Task WaitUntilEverythingIsLoadedAsync(float timeout = 30000)
 		{
-			await Page.WaitUntilEverythingIsLoadedAsync();
+			await Page.WaitUntilEverythingIsLoadedAsync(timeout);
 		}
 
 		public async Task<IEnumerable<string?>> GetSidebarPagesAsync()

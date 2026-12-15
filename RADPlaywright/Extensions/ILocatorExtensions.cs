@@ -17,7 +17,7 @@
 			return Assertions.Expect(locator);
 		}
 
-		public static async Task WaitUntilEverythingIsLoadedAsync(this ILocator locator)
+		public static async Task WaitUntilEverythingIsLoadedAsync(this ILocator locator, float timeout = 30000)
 		{
 			if (locator is null)
 			{
@@ -36,7 +36,7 @@
 			var combinedSelector = String.Join(", ", loaderSelectors);
 			var loaderLocator = locator.Locator(combinedSelector);
 
-			await Assertions.Expect(loaderLocator).ToHaveCountAsync(0);
+			await Assertions.Expect(loaderLocator).ToHaveCountAsync(0, new() { Timeout = timeout });
 		}
 
 		public static TableComponent AsTableComponent(this ILocator locator)

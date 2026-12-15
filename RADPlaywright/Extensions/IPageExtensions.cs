@@ -24,9 +24,9 @@
 			return new LowCodeAppPage(page);
 		}
 
-		public static async Task WaitUntilEverythingIsLoadedAsync(this IPage page)
+		public static async Task WaitUntilEverythingIsLoadedAsync(this IPage page, float timeout = 30000)
 		{
-			await page.Locator(":root").WaitUntilEverythingIsLoadedAsync();
+			await page.Locator(":root").WaitUntilEverythingIsLoadedAsync(timeout);
 		}
 	}
 }
