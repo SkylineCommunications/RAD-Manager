@@ -55,6 +55,10 @@
 			//Check server version
 			var serverVersion = await page.GetServerVersion();
 			Console.WriteLine($"Server Version: {serverVersion}");
+
+			// Give the main UI time to re-render after the About dialog closes
+			await page.WaitUntilEverythingIsLoadedAsync();
+
 			ILocator sortingButton = null, historicalAnomaliesButton = null;
 
 			// Parse server version to compare against 10.6.9.0 - 17377.
@@ -77,7 +81,7 @@
 				}
 			}
 
-			var radManager = page.GetComponentByText("div", "RAD MANAGER", 3);
+			var radManager = page.GetComponentByRole("RAD Manager", Microsoft.Playwright.AriaRole.Button);
 			var addSingleGroupButton = page.GetComponentByTitle("Add Single Group");
 			var addSharedGroupButton = page.GetComponentByTitle("Add Shared Model Group");
 			var filterOnGroupNameTextBox = page.GetComponentByRole("Filter on group name", Microsoft.Playwright.AriaRole.Textbox);

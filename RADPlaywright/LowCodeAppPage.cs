@@ -1,5 +1,7 @@
 ﻿namespace RADPlaywright
 {
+	using System;
+	using System.Linq;
 	using System.Text.RegularExpressions;
 	using System.Threading.Tasks;
 	using Microsoft.Playwright;
@@ -73,9 +75,9 @@
 			return Page.GetByRole(role, new() { Name = text, Exact = exact});
 		}
 
-		public virtual async Task WaitUntilEverythingIsLoadedAsync()
+		public virtual async Task WaitUntilEverythingIsLoadedAsync(float timeout = 30000)
 		{
-			await Page.WaitUntilEverythingIsLoadedAsync();
+			await Page.WaitUntilEverythingIsLoadedAsync(timeout);
 		}
 
 		public async Task<IEnumerable<string?>> GetSidebarPagesAsync()
@@ -304,7 +306,7 @@
 
 		public async Task<string> GetServerVersion()
 		{
-			var picture = Page.Locator("div").Filter(new() { HasText = "check" }).Nth(3);
+			var picture = Page.Locator("dwa-user-icon-v2");
 			await picture.WaitForAsync();
 			await picture.ClickAsync();
 			var aboutButton = Page.GetByText("About");
